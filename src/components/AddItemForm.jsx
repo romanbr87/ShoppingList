@@ -2,7 +2,7 @@ import React from 'react';
 import { Form, Button, Row, Col } from 'react-bootstrap';
 
 const AddItemForm = ({ newItem, setNewItem, handleAdd, hasItems, isMobile = false }) => {
-    const renderFormControl = (field, placeholder, isRequired) => (
+    const renderFormControl = (field, placeholder, isRequired, extraClassName = '') => (
         <Form.Control
             type="text"
             placeholder={placeholder}
@@ -14,22 +14,23 @@ const AddItemForm = ({ newItem, setNewItem, handleAdd, hasItems, isMobile = fals
                     handleAdd(e);
                 }
             }}
+            className={extraClassName}
             required={isRequired}
         />
     );
 
     if (isMobile) {
         return (
-            <div className="p-3 bg-light border-top">
-                <Row className="g-2">
-                    <Col xs={12}>
-                        {renderFormControl('name', 'שם המוצר (פריט חדש)', true)}
+            <div className="p-2 bg-light border-top">
+                <Row className="g-2 mx-0">
+                    <Col xs={12} className="px-0">
+                        {renderFormControl('name', 'שם המוצר (פריט חדש)', true, 'w-100 form-control-sm')}
                     </Col>
-                    <Col xs={8}>
-                        {renderFormControl('description', 'תיאור/כמות', false)}
+                    <Col xs={12} className="px-0">
+                        {renderFormControl('description', 'תיאור/כמות', false, 'w-100 form-control-sm')}
                     </Col>
-                    <Col xs={4}>
-                        <Button variant="success" type="button" onClick={handleAdd} className="w-100">
+                    <Col xs={12} className="px-0">
+                        <Button variant="success" type="button" size="sm" onClick={handleAdd} className="w-100">
                             הוסף
                         </Button>
                     </Col>

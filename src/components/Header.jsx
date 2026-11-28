@@ -25,18 +25,18 @@ export default function Header() {
       dir="rtl"
       expanded={expanded}
       onToggle={setExpanded}
-      className="shadow-sm py-2"
+      className="shadow-sm py-1 py-lg-2"
     >
       <Container>
         <Navbar.Brand
           as={Link}
           href="/"
           onClick={closeMenu}
-          className="fw-bold fs-4 d-flex align-items-center gap-2 ms-4"
+          className="fw-bold fs-5 fs-lg-4 d-flex align-items-center gap-2 ms-2 ms-lg-4 py-1"
         >
           <span
             aria-hidden="true"
-            className="bg-white bg-opacity-10 p-2 rounded-circle fs-5 lh-1"
+            className="bg-white bg-opacity-10 p-1 p-lg-2 rounded-circle fs-6 fs-lg-5 lh-1"
           >
             🛒
           </span>
@@ -46,18 +46,18 @@ export default function Header() {
         <Navbar.Toggle
           aria-controls="main-navbar-nav"
           aria-label="תפריט ניווט"
-          className="border-0 shadow-none"
+          className="border-0 shadow-none p-1 fs-6"
         />
 
         <Navbar.Collapse id="main-navbar-nav">
           {/* ms-auto aligns items to the right (start) in RTL */}
-          <Nav className="ms-auto my-2 my-lg-0 gap-2 align-items-stretch align-items-lg-center text-end">
+          <Nav className="ms-auto my-1 my-lg-0 gap-1 gap-lg-2 align-items-stretch align-items-lg-center text-end">
             <Nav.Link
               as={Link}
               href="/ShoppingListPage"
               onClick={closeMenu}
               active={pathname === '/ShoppingListPage'}
-              className={`px-3 py-2 rounded-pill fw-semibold d-flex align-items-center justify-content-start gap-2 ${
+              className={`px-3 py-1 py-lg-2 rounded-pill fw-semibold small fs-lg-6 d-flex align-items-center justify-content-start gap-2 ${
                 pathname === '/ShoppingListPage'
                   ? 'bg-primary text-white'
                   : 'text-light'
@@ -69,8 +69,9 @@ export default function Header() {
 
             <Button
               variant="outline-light"
+              size="sm"
               onClick={openAboutModal}
-              className="rounded-pill px-3 py-2 fw-semibold border-0 text-end text-lg-center"
+              className="rounded-pill px-3 py-1 py-lg-2 fw-semibold border-0 text-end text-lg-center fs-lg-6"
             >
               אודות
             </Button>
