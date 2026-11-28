@@ -7,7 +7,13 @@ const Footer = () => {
 
     return (
         <Navbar expand="lg" variant="dark" bg="dark" className="mt-auto">
-            <Container className="text-center py-2">
+            {/* <Container className="text-center py-2">
+                <span className="text-white small">
+                    © {currentYear} כל הזכויות שמורות.
+                </span>
+            </Container> */}
+
+            <Container className="justify-content-center text-center py-1 py-lg-2">
                 <span className="text-white small">
                     © {currentYear} כל הזכויות שמורות.
                 </span>
