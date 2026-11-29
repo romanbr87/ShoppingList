@@ -1,14 +1,25 @@
 // components/TableBody.jsx
 import React, { useState } from 'react';
-import { Button, Form } from 'react-bootstrap';
-import { BsTrashFill, BsPencilFill, BsCheckLg, BsXLg } from 'react-icons/bs';
+import { Button, Form, ListGroup } from 'react-bootstrap';
+import { BsTrashFill, BsPencilFill, BsCheckLg, BsXLg, BsArrowUp, BsArrowDown } from 'react-icons/bs';
 
-const TableBody = ({ items, setList, onDelete, handleDragStart, handleDragEnter, handleDrop, isDuplicate, isEditing }) => {
+const TableBody = ({
+    items,
+    setList,
+    onDelete,
+    handleDragStart,
+    handleDragEnter,
+    handleDrop,
+    handleMove,
+    isDuplicate,
+    isEditing,
+    isMobile = false
+}) => {
     const [editingItemId, setEditingItemId] = useState(null);
-    const [originalItem, setOriginalItem] = useState(null);
+    const [draftItem, setDraftItem] = useState(null);
+    const [bulkDrafts, setBulkDrafts] = useState({});
     const [checkedItems, setCheckedItems] = useState({});
 
-    // Handlers for view mode with inline editing
     const handleDoubleClick = (id) => {
         setCheckedItems(prevChecked => ({
             ...prevChecked,
@@ -18,62 +29,282 @@ const TableBody = ({ items, setList, onDelete, handleDragStart, handleDragEnter,
 
     const handleEditClick = (item) => {
         setEditingItemId(item.id);
-        setOriginalItem({ ...item });
+        setDraftItem({ ...item });
     };
 
     const handleSaveClick = (id) => {
-        const item = items.find(i => i.id === id);
+        if (!draftItem) return;
 
-        // Validation only happens upon clicking 'Save'
-        if (!item.name || !item.name.trim()) {
+        const trimmedName = draftItem.name?.trim() || '';
+        const trimmedDescription = draftItem.description?.trim() || '';
+
+        if (!trimmedName) {
             alert("שם המוצר לא יכול להיות ריק.");
             return;
         }
 
-        if (isDuplicate(items, item, id)) {
+        const updatedItem = { ...draftItem, name: trimmedName, description: trimmedDescription };
+
+        if (isDuplicate(items, updatedItem, id)) {
             alert("הפריט הקיים כבר ברשימה עם אותו שם ותיאור. לא ניתן לשמור כפילות.");
             return;
         }
 
+        setList(prevList => prevList.map(i => (i.id === id ? updatedItem : i)));
         setEditingItemId(null);
-        setOriginalItem(null);
+        setDraftItem(null);
     };
 
     const handleCancelClick = () => {
-        if (originalItem) {
-            setList(prevList => prevList.map(i => i.id === originalItem.id ? originalItem : i));
-        }
         setEditingItemId(null);
-        setOriginalItem(null);
+        setDraftItem(null);
     };
 
-    const handleItemChange = (id, field, value) => {
-        setList(prevList => {
-            const currentItem = prevList.find(item => item.id === id);
-            if (!currentItem) return prevList;
+    const handleDraftChange = (item, field, value) => {
+        if (editingItemId === item.id) {
+            setDraftItem(prev => ({ ...prev, [field]: value }));
+        } else {
+            setBulkDrafts(prev => ({
+                ...prev,
+                [item.id]: {
+                    ...(prev[item.id] || item),
+                    [field]: value
+                }
+            }));
+        }
+    };
 
-            const updatedItem = { ...currentItem, [field]: value };
+    const handleBulkCommit = (item) => {
+        const draft = bulkDrafts[item.id];
+        if (!draft) return;
 
-            return prevList.map(item =>
-                item.id === id ? updatedItem : item
-            );
+        const trimmedName = draft.name?.trim() || '';
+        const trimmedDescription = draft.description?.trim() || '';
+
+        if (!trimmedName) {
+            alert("שם המוצר לא יכול להיות ריק.");
+            setBulkDrafts(prev => {
+                const copy = { ...prev };
+                delete copy[item.id];
+                return copy;
+            });
+            return;
+        }
+
+        const updatedItem = { ...item, name: trimmedName, description: trimmedDescription };
+
+        if (isDuplicate(items, updatedItem, item.id)) {
+            alert("הפריט הקיים כבר ברשימה עם אותו שם ותיאור. לא ניתן לשמור כפילות.");
+            setBulkDrafts(prev => {
+                const copy = { ...prev };
+                delete copy[item.id];
+                return copy;
+            });
+            return;
+        }
+
+        setList(prevList => prevList.map(i => (i.id === item.id ? updatedItem : i)));
+        setBulkDrafts(prev => {
+            const copy = { ...prev };
+            delete copy[item.id];
+            return copy;
         });
     };
 
-    // New handler for deletion with confirmation
+    const getInputValues = (item) => {
+        if (editingItemId === item.id && draftItem) return draftItem;
+        if (bulkDrafts[item.id]) return bulkDrafts[item.id];
+        return item;
+    };
+
     const confirmDelete = (item) => {
         const descriptionSnippet = item.description ? ` (${item.description})` : "";
         const message = `האם אתה בטוח שברצונך למחוק את "${item.name}"${descriptionSnippet}?`;
-        
+
         if (window.confirm(message)) {
             onDelete(item.id);
         }
     };
 
+    const mobileBtnClass = isMobile ? 'px-2 py-1 d-inline-flex align-items-center justify-content-center' : '';
+
+    const renderActionButtons = (item, index) => {
+        if (isEditing) {
+            return (
+                <div className="d-flex justify-content-end gap-1 flex-shrink-0">
+                    {isMobile && handleMove && (
+                        <>
+                            <Button
+                                variant="outline-secondary"
+                                size="sm"
+                                className={mobileBtnClass}
+                                onClick={() => handleMove(index, 'up')}
+                                disabled={index === 0}
+                                aria-label="Move up"
+                            >
+                                <BsArrowUp size={15} />
+                            </Button>
+                            <Button
+                                variant="outline-secondary"
+                                size="sm"
+                                className={mobileBtnClass}
+                                onClick={() => handleMove(index, 'down')}
+                                disabled={index === items.length - 1}
+                                aria-label="Move down"
+                            >
+                                <BsArrowDown size={15} />
+                            </Button>
+                        </>
+                    )}
+                    <Button
+                        variant="danger"
+                        size="sm"
+                        className={mobileBtnClass}
+                        onClick={() => confirmDelete(item)}
+                        aria-label="Delete"
+                    >
+                        <BsTrashFill size={15} />
+                    </Button>
+                </div>
+            );
+        }
+
+        if (editingItemId === item.id) {
+            return (
+                <div className="d-flex justify-content-end gap-1 flex-shrink-0">
+                    <Button
+                        variant="success"
+                        size="sm"
+                        className={mobileBtnClass}
+                        onClick={() => handleSaveClick(item.id)}
+                        disabled={checkedItems[item.id]}
+                        aria-label="Save"
+                    >
+                        <BsCheckLg size={15} />
+                    </Button>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        className={mobileBtnClass}
+                        onClick={handleCancelClick}
+                        disabled={checkedItems[item.id]}
+                        aria-label="Cancel"
+                    >
+                        <BsXLg size={15} />
+                    </Button>
+                </div>
+            );
+        }
+
+        return (
+            <div className="d-flex justify-content-center gap-1 flex-shrink-0">
+                <Button
+                    variant="warning"
+                    size="sm"
+                    className={mobileBtnClass}
+                    onClick={() => handleEditClick(item)}
+                    disabled={checkedItems[item.id]}
+                    aria-label="Edit"
+                >
+                    <BsPencilFill size={15} />
+                </Button>
+                <Button
+                    variant="danger"
+                    size="sm"
+                    className={mobileBtnClass}
+                    onClick={() => confirmDelete(item)}
+                    disabled={checkedItems[item.id]}
+                    aria-label="Delete"
+                >
+                    <BsTrashFill size={15} />
+                </Button>
+            </div>
+        );
+    };
+
+    if (isMobile) {
+        return (
+            <ListGroup variant="flush">
+                {items.map((item, index) => {
+                    const showFormControls = isEditing || editingItemId === item.id;
+                    const isChecked = !isEditing && checkedItems[item.id];
+                    const currentValues = getInputValues(item);
+
+                    return (
+                        <ListGroup.Item
+                            key={item.id}
+                            onDoubleClick={!showFormControls ? () => handleDoubleClick(item.id) : undefined}
+                            className={`py-2 px-3 ${isChecked ? 'bg-light text-muted text-decoration-line-through' : ''}`}
+                        >
+                            <div className="d-flex align-items-start justify-content-between gap-2">
+                                <span
+                                    className="badge bg-secondary rounded-pill mt-1 flex-shrink-0"
+                                    style={{ fontSize: '0.82rem' }}
+                                >
+                                    {index + 1}
+                                </span>
+
+                                <div className="flex-grow-1 min-w-0">
+                                    {showFormControls ? (
+                                        <div className="d-flex flex-column gap-2">
+                                            <Form.Control
+                                                type="text"
+                                                size="sm"
+                                                className="py-1"
+                                                style={{ fontSize: '0.95rem' }}
+                                                value={currentValues.name}
+                                                onChange={(e) => handleDraftChange(item, 'name', e.target.value)}
+                                                onBlur={isEditing ? () => handleBulkCommit(item) : undefined}
+                                                placeholder="שם המוצר"
+                                                required
+                                            />
+                                            <Form.Control
+                                                type="text"
+                                                size="sm"
+                                                className="py-1"
+                                                style={{ fontSize: '0.95rem' }}
+                                                value={currentValues.description}
+                                                onChange={(e) => handleDraftChange(item, 'description', e.target.value)}
+                                                onBlur={isEditing ? () => handleBulkCommit(item) : undefined}
+                                                placeholder="תיאור/כמות"
+                                            />
+                                            <div className="mt-1">
+                                                {renderActionButtons(item, index)}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div>
+                                            <div className="fw-semibold text-break" style={{ fontSize: '0.98rem', lineHeight: 1.3 }}>
+                                                {item.name}
+                                            </div>
+                                            {item.description && (
+                                                <div className="text-muted text-break" style={{ fontSize: '0.88rem', lineHeight: 1.25 }}>
+                                                    {item.description}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {!showFormControls && (
+                                    <div className="flex-shrink-0">
+                                        {renderActionButtons(item, index)}
+                                    </div>
+                                )}
+                            </div>
+                        </ListGroup.Item>
+                    );
+                })}
+            </ListGroup>
+        );
+    }
+
     return (
         <React.Fragment>
             {items.map((item, index) => {
                 const showFormControls = isEditing || editingItemId === item.id;
+                const isChecked = !isEditing && checkedItems[item.id];
+                const currentValues = getInputValues(item);
 
                 return (
                     <tr
@@ -84,91 +315,43 @@ const TableBody = ({ items, setList, onDelete, handleDragStart, handleDragEnter,
                         onDrop={handleDrop}
                         onDragOver={(e) => e.preventDefault()}
                         onDoubleClick={!showFormControls ? () => handleDoubleClick(item.id) : undefined}
-                        style={{
-                            cursor: 'grab',
-                            textDecoration: !isEditing && checkedItems[item.id] ? 'line-through' : 'none',
-                            color: !isEditing && checkedItems[item.id] ? 'grey' : 'inherit'
-                        }}
+                        className={isChecked ? 'text-muted text-decoration-line-through' : ''}
                     >
-                        <td className="text-center align-middle" style={{ width: '5%' }}>{index + 1}</td>
-                        
+                        <td className="text-center align-middle">{index + 1}</td>
+
                         {showFormControls ? (
                             <React.Fragment>
-                                <td className="align-middle" style={{ width: '20%' }}>
+                                <td className="align-middle">
                                     <Form.Control
                                         type="text"
-                                        value={item.name}
-                                        onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
-                                        required 
+                                        value={currentValues.name}
+                                        onChange={(e) => handleDraftChange(item, 'name', e.target.value)}
+                                        onBlur={isEditing ? () => handleBulkCommit(item) : undefined}
+                                        required
                                     />
                                 </td>
-                                <td className="align-middle" style={{ width: '40%' }}>
+                                <td className="align-middle">
                                     <Form.Control
                                         type="text"
-                                        value={item.description}
-                                        onChange={(e) => handleItemChange(item.id, 'description', e.target.value)}
+                                        value={currentValues.description}
+                                        onChange={(e) => handleDraftChange(item, 'description', e.target.value)}
+                                        onBlur={isEditing ? () => handleBulkCommit(item) : undefined}
                                     />
                                 </td>
                             </React.Fragment>
                         ) : (
                             <React.Fragment>
-                                <td className="align-middle" style={{ width: '20%' }} title={item.name}>
+                                <td className="align-middle text-break" title={item.name}>
                                     {item.name}
                                 </td>
-                                <td className="align-middle" style={{ width: '40%' }} title={item.description}>
+                                <td className="align-middle text-break" title={item.description}>
                                     {item.description}
                                 </td>
                             </React.Fragment>
                         )}
 
-                        <td className="text-center align-middle" style={{ width: '15%' }}>
-                            {isEditing ? (
-                                <Button variant="danger" size="sm" onClick={() => confirmDelete(item)}>
-                                    <BsTrashFill />
-                                </Button>
-                            ) : (
-                                <div className="d-flex justify-content-center gap-2">
-                                    {editingItemId === item.id ? (
-                                        <>
-                                            <Button 
-                                                variant="success" 
-                                                size="sm" 
-                                                onClick={() => handleSaveClick(item.id)} 
-                                                disabled={checkedItems[item.id]}
-                                            >
-                                                <BsCheckLg />
-                                            </Button>
-                                            <Button 
-                                                variant="secondary" 
-                                                size="sm" 
-                                                onClick={() => handleCancelClick()} 
-                                                disabled={checkedItems[item.id]}
-                                            >
-                                                <BsXLg />
-                                            </Button>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Button 
-                                                variant="warning" 
-                                                size="sm" 
-                                                onClick={() => handleEditClick(item)} 
-                                                disabled={checkedItems[item.id]}
-                                            >
-                                                <BsPencilFill />
-                                            </Button>
-                                            <Button 
-                                                variant="danger" 
-                                                size="sm" 
-                                                onClick={() => confirmDelete(item)} 
-                                                disabled={checkedItems[item.id]}
-                                            >
-                                                <BsTrashFill />
-                                            </Button>
-                                        </>
-                                    )}
-                                </div>
-                            )}
+                        <td className="text-center align-middle">
+                            {renderActionButtons(item, index)}
                         </td>
                     </tr>
                 );
