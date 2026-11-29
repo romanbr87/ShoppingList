@@ -1,18 +1,45 @@
-import { useState, useRef } from 'react';
-import { Container, Form, Button, Row, Col, Card } from 'react-bootstrap';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Container, Form, Button, Row, Col, Card, Badge } from 'react-bootstrap';
 import ShoppingListTable from '../components/ShoppingListTable';
 import ManualEditModal from '../components/ManualEditModal';
 import { BsUpload, BsDownload, BsTrash, BsPlusLg } from 'react-icons/bs';
 import { mergeLists, convertObjectToList, isValidItemArray, isDuplicate } from '../utils/listUtils';
 
+const serializeList = (list) =>
+    JSON.stringify(list.map(({ name, description }) => ({ name: name.trim(), description: description.trim() })));
+
+const normalizeJsonFileName = (inputName, fallback = 'shopping-list.json') => {
+    const trimmed = (inputName ?? '').trim();
+    if (!trimmed) return fallback;
+    return trimmed.toLowerCase().endsWith('.json') ? trimmed : `${trimmed}.json`;
+};
+
 const ShoppingListPage = () => {
     const [shoppingList, setShoppingList] = useState([]);
+    const [savedSnapshot, setSavedSnapshot] = useState('[]');
     const [newItem, setNewItem] = useState({ name: '', description: '' });
     const [showModal, setShowModal] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [lastFileName, setLastFileName] = useState(null);
+    const [savedFileName, setSavedFileName] = useState(null);
+    const [scrollTrigger, setScrollTrigger] = useState(0);
     const importFileRef = useRef(null);
     const mergeFileRef = useRef(null);
+
+    const hasUnsavedChanges = useMemo(() => {
+        return serializeList(shoppingList) !== savedSnapshot;
+    }, [shoppingList, savedSnapshot]);
+
+    useEffect(() => {
+        const handleBeforeUnload = (e) => {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [hasUnsavedChanges]);
 
     const handleFileChange = (event, type) => {
         const file = event.target.files[0];
@@ -36,7 +63,9 @@ const ShoppingListPage = () => {
 
                     if (type === 'import') {
                         setShoppingList(uniqueImportedData);
+                        setSavedSnapshot(serializeList(uniqueImportedData));
                         setLastFileName(fileName);
+                        setSavedFileName(fileName);
                     } else if (type === 'merge') {
                         setShoppingList(prevList => mergeLists(prevList, uniqueImportedData));
                         if (!lastFileName) setLastFileName(fileName);
@@ -51,7 +80,52 @@ const ShoppingListPage = () => {
         event.target.value = null;
     };
 
-    const handleImportClick = () => importFileRef.current.click();
+    const handleDownload = () => {
+        const defaultName = normalizeJsonFileName(lastFileName || savedFileName || 'shopping-list.json');
+        const enteredName = window.prompt("הזן שם קובץ לשמירה:", defaultName);
+
+        if (enteredName === null) {
+            return;
+        }
+
+        const fileName = normalizeJsonFileName(enteredName, defaultName);
+
+        const formattedData = shoppingList.map(({ name, description }) => ({
+            name,
+            description
+        }));
+
+        const jsonString = JSON.stringify(formattedData, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        setLastFileName(fileName);
+        setSavedFileName(fileName);
+        setSavedSnapshot(serializeList(shoppingList));
+    };
+
+    const promptSaveIfChanged = () => {
+        if (hasUnsavedChanges) {
+            if (window.confirm("הקובץ שונה ולא נשמר. האם ברצונך לשמור את השינויים לפני שתמשיך?")) {
+                handleDownload();
+            }
+        }
+    };
+
+    const handleImportClick = () => {
+        promptSaveIfChanged();
+        importFileRef.current.click();
+    };
+
     const handleMergeClick = () => mergeFileRef.current.click();
 
     const handleAdd = (e) => {
@@ -78,73 +152,44 @@ const ShoppingListPage = () => {
             }]);
 
             setNewItem({ name: '', description: '' });
-            // Note: setLastFileName(null) was removed here so adding new items preserves the file name!
+            setScrollTrigger(prev => prev + 1);
         }
     };
-    
+
     const handleDelete = (id) => {
         setShoppingList(prevList => prevList.filter(item => item.id !== id));
-        // Optional: you can keep or remove lastFileName reset on delete depending on preference, 
-        // but keeping it untouched or handled as desired. (Left unchanged from original unless requested, 
-        // wait - keeping delete behavior as is, only removing it from handleAdd).
-    };
-
-    const handleDownload = async () => {
-        const currentName = lastFileName?.trim() || "shopping-list.json";
-        const formattedData = shoppingList.map(({ name, description }) => ({
-            name,
-            description
-        }));
-
-        const jsonString = JSON.stringify(formattedData, null, 2);
-
-        try {
-            const fileHandle = await window.showSaveFilePicker({
-                suggestedName: currentName,
-                types: [{
-                    description: 'JSON Files',
-                    accept: { 'application/json': ['.json'] },
-                }],
-            });
-
-            const writableStream = await fileHandle.createWritable();
-            await writableStream.write(jsonString);
-            await writableStream.close();
-
-            setLastFileName(fileHandle.name);
-            console.log(`File saved as: ${fileHandle.name}`);
-
-        } catch (error) {
-            if (error.name === 'AbortError') {
-                console.log('User cancelled the save operation.');
-            } else {
-                console.error('Error saving file:', error);
-            }
-        }
     };
 
     const handleClearList = () => {
+        promptSaveIfChanged();
         if (window.confirm("האם אתה בטוח שברצונך למחוק את כל הפריטים מהרשימה?")) {
             setShoppingList([]);
+            setSavedSnapshot('[]');
             setLastFileName(null);
+            setSavedFileName(null);
         }
     };
 
     const handleAddManually = (newItems) => {
-        setShoppingList(prevList => mergeLists(prevList, newItems));
-        // setLastFileName(null); // Optional: if you also want manual modal additions to preserve file name, comment this out as well.
+        if (newItems && newItems.length > 0) {
+            setShoppingList(prevList => {
+                const merged = mergeLists(prevList, newItems);
+                if (merged.length !== prevList.length) {
+                    setScrollTrigger(prev => prev + 1);
+                }
+                return merged;
+            });
+        }
     };
 
     return (
-        <Container className="my-4 my-md-5" dir="rtl">
-            {/* Control Panel Card */}
-            <Card className="shadow-sm mb-4 border-0 bg-light">
-                <Card.Body className="p-3 p-md-4">
-                    <Row className="gy-3 align-items-center">
-                        {/* Title and Info */}
+        <Container className="my-2 my-md-5 px-2 px-md-3" dir="rtl">
+            <Card className="shadow-sm mb-2 mb-md-4 border-0 bg-light">
+                <Card.Body className="p-2 p-md-4">
+                    <Row className="gy-2 gy-md-3 align-items-center">
                         <Col xs={12} md={5}>
-                            <div className="d-flex align-items-center justify-content-between justify-content-md-start gap-3">
-                                <h2 className="mb-0 fs-3 text-primary">
+                            <div className="d-flex align-items-center justify-content-between justify-content-md-start gap-2 gap-md-3">
+                                <h2 className="mb-0 fs-5 fs-md-3 text-primary">
                                     {isEditing ? 'מצב עריכה' : 'רשימת קניות'}
                                 </h2>
                                 <Form.Check
@@ -153,25 +198,29 @@ const ShoppingListPage = () => {
                                     label={isEditing ? 'מצב עריכה' : 'מצב צפייה'}
                                     checked={isEditing}
                                     onChange={(e) => setIsEditing(e.target.checked)}
-                                    className="d-md-none m-0"
+                                    className="d-md-none m-0 small"
                                 />
                             </div>
-                            <div className="mt-2 text-muted small d-flex flex-wrap gap-2 align-items-center">
+                            <div className="mt-1 mt-md-2 text-muted small d-flex flex-wrap gap-2 gap-md-3 align-items-center">
                                 <span>סה"כ פריטים: <strong>{shoppingList.length}</strong> 🛒</span>
-                                {lastFileName && (
-                                    <>
-                                        <span>•</span>
-                                        <span>
-                                            קובץ: <strong dir="ltr">{lastFileName}</strong>
-                                        </span>
-                                    </>
+                                {(lastFileName || hasUnsavedChanges) && (
+                                    <span className="text-break d-inline-flex align-items-center gap-1">
+                                        קובץ:{' '}
+                                        <strong dir="ltr">
+                                            {lastFileName || 'רשימה חדשה'}
+                                        </strong>
+                                        {hasUnsavedChanges && (
+                                            <Badge bg="warning" text="dark" className="ms-1">
+                                                לא נשמר
+                                            </Badge>
+                                        )}
+                                    </span>
                                 )}
                             </div>
                         </Col>
 
-                        {/* Desktop Switch & Action Buttons */}
                         <Col xs={12} md={7}>
-                            <div className="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+                            <div className="d-flex flex-wrap align-items-center justify-content-md-end gap-1 gap-md-2">
                                 <Form.Check
                                     type="switch"
                                     id="custom-switch-desktop"
@@ -180,43 +229,52 @@ const ShoppingListPage = () => {
                                     onChange={(e) => setIsEditing(e.target.checked)}
                                     className="d-none d-md-block ms-3"
                                 />
-                                
-                                <Button 
-                                    variant="primary" 
-                                    onClick={() => setShowModal(true)} 
-                                    className="d-inline-flex align-items-center gap-1 flex-grow-1 flex-sm-grow-0 justify-content-center"
+
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => setShowModal(true)}
+                                    className="d-inline-flex align-items-center gap-1 flex-fill flex-md-grow-0 justify-content-center py-1 py-md-2 px-2 px-md-3"
                                 >
                                     <BsPlusLg /> הוספה ידנית
                                 </Button>
-                                
-                                <Button 
-                                    variant="outline-primary" 
-                                    onClick={handleImportClick} 
-                                    className="d-inline-flex align-items-center gap-1 flex-grow-1 flex-sm-grow-0 justify-content-center"
+
+                                <Button
+                                    variant="outline-primary"
+                                    size="sm"
+                                    onClick={handleImportClick}
+                                    className="d-inline-flex align-items-center gap-1 flex-fill flex-md-grow-0 justify-content-center py-1 py-md-2 px-2 px-md-3"
                                 >
                                     <BsUpload /> ייבוא
                                 </Button>
 
-                                {shoppingList.length > 0 && (
+                                {(shoppingList.length > 0 || lastFileName) && (
                                     <>
-                                        <Button 
-                                            variant="outline-info" 
-                                            onClick={handleMergeClick} 
-                                            className="d-inline-flex align-items-center gap-1 flex-grow-1 flex-sm-grow-0 justify-content-center"
-                                        >
-                                            <BsUpload /> מיזוג
-                                        </Button>
-                                        <Button 
-                                            variant="outline-success" 
-                                            onClick={handleDownload} 
-                                            className="d-inline-flex align-items-center gap-1 flex-grow-1 flex-sm-grow-0 justify-content-center"
-                                        >
-                                            <BsDownload /> ייצוא
-                                        </Button>
-                                        <Button 
-                                            variant="outline-danger" 
-                                            onClick={handleClearList} 
-                                            className="d-inline-flex align-items-center gap-1 flex-grow-1 flex-sm-grow-0 justify-content-center"
+                                        {shoppingList.length > 0 && (
+                                            <>
+                                                <Button
+                                                    variant="outline-info"
+                                                    size="sm"
+                                                    onClick={handleMergeClick}
+                                                    className="d-inline-flex align-items-center gap-1 flex-fill flex-md-grow-0 justify-content-center py-1 py-md-2 px-2 px-md-3"
+                                                >
+                                                    <BsUpload /> מיזוג
+                                                </Button>
+                                                <Button
+                                                    variant="outline-success"
+                                                    size="sm"
+                                                    onClick={handleDownload}
+                                                    className="d-inline-flex align-items-center gap-1 flex-fill flex-md-grow-0 justify-content-center py-1 py-md-2 px-2 px-md-3"
+                                                >
+                                                    <BsDownload /> ייצוא
+                                                </Button>
+                                            </>
+                                        )}
+                                        <Button
+                                            variant="outline-danger"
+                                            size="sm"
+                                            onClick={handleClearList}
+                                            className="d-inline-flex align-items-center gap-1 flex-fill flex-md-grow-0 justify-content-center py-1 py-md-2 px-2 px-md-3"
                                         >
                                             <BsTrash /> ניקוי
                                         </Button>
@@ -233,7 +291,7 @@ const ShoppingListPage = () => {
                 ref={importFileRef}
                 onChange={(e) => handleFileChange(e, 'import')}
                 accept="application/json"
-                style={{ display: 'none' }}
+                className="d-none"
             />
 
             <Form.Control
@@ -241,7 +299,7 @@ const ShoppingListPage = () => {
                 ref={mergeFileRef}
                 onChange={(e) => handleFileChange(e, 'merge')}
                 accept="application/json"
-                style={{ display: 'none' }}
+                className="d-none"
             />
 
             <ShoppingListTable
@@ -252,12 +310,14 @@ const ShoppingListPage = () => {
                 setNewItem={setNewItem}
                 handleAdd={handleAdd}
                 isEditing={isEditing}
+                scrollTrigger={scrollTrigger}
+                savedFileName={savedFileName}
             />
 
-            <ManualEditModal 
-                show={showModal} 
-                handleClose={() => setShowModal(false)} 
-                handleAddItems={handleAddManually} 
+            <ManualEditModal
+                show={showModal}
+                handleClose={() => setShowModal(false)}
+                handleAddItems={handleAddManually}
             />
         </Container>
     );
