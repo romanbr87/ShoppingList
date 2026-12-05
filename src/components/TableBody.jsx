@@ -236,9 +236,9 @@ const TableBody = ({
                             onDoubleClick={!showFormControls ? () => handleDoubleClick(item.id) : undefined}
                             className={`py-2 px-3 ${isChecked ? 'bg-light text-muted text-decoration-line-through' : ''}`}
                         >
-                            <div className="d-flex align-items-start justify-content-between gap-2">
+                            <div className="d-flex align-items-center justify-content-between gap-2">
                                 <span
-                                    className="badge bg-secondary rounded-pill mt-1 flex-shrink-0"
+                                    className="badge bg-secondary rounded-pill flex-shrink-0"
                                     style={{ fontSize: '0.82rem' }}
                                 >
                                     {index + 1}
