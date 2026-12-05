@@ -13,7 +13,22 @@ const Home = () => {
                     בלי הרשמה, בלי סיבוכים - פשוט יוצרים ויוצאים לדרך.
                 </p>
                 <div className="d-grid gap-2 d-sm-flex justify-content-sm-center mt-4">
-                    <Button as={Link} href="/ShoppingListPage" variant="primary" size="lg" className="px-5 shadow-sm py-3 py-md-2">
+                    <Button
+                        as={Link}
+                        href="/ShoppingListPage"
+                        variant="primary"
+                        size="sm"
+                        className="d-md-none shadow-sm py-2"
+                    >
+                        התחל עכשיו
+                    </Button>
+                    <Button
+                        as={Link}
+                        href="/ShoppingListPage"
+                        variant="primary"
+                        size="lg"
+                        className="d-none d-md-inline-block shadow-sm py-md-3 py-lg-2 px-lg-5"
+                    >
                         התחל עכשיו
                     </Button>
                 </div>
