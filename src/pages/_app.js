@@ -9,7 +9,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 
 const App = ({ Component, pageProps }) => {
     const title = "רשימהלי - ניהול רשימות קנייה בקלות";
-    const description = "ניהול רשימת קניות פשוט ויעיל. צור, ערוך, ייבא וייצא רשימות קנייה. אפליקציה חינמית וקלה לשימוש לכל מטרה.";
+    const description = "ניהול רשימת קניות פשוט ויעיל. צור, ערוך, ייבא וייצא רשימות קנייה. אפליקציה חינמית וקלה לשימוש.";
     const imageUrl = "image.jpeg";
     const iconUrl = "icon.png"
     const websiteUrl = "https://shopping-list1.vercel.app/";
