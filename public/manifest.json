@@ -1,27 +1,6 @@
 {
   "short_name": "רשימהלי",
   "name": "רשימהלי - ניהול רשימות קנייה בקלות",
-  "description": "ניהול רשימת קניות פשוט ויעיל. צור, ערוך, ייבא וייצא רשימות קנייה. אפליקציה חינמית וקלה לשימוש.",
-  "lang": "he",
-  "dir": "rtl",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#000000",
-  "categories": ["Shopping", "Productivity"],
-  "icons": [
-    { "src": "/icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
-}
-
-{
-  "short_name": "רשימהלי",
-  "name": "רשימהלי - ניהול רשימות קנייה בקלות",
   "icons": [
     {
       "src": "/icon.png",
